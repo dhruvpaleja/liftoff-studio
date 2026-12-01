@@ -1,7 +1,7 @@
 import { json, fail, readJson, rateLimit } from "./util.js";
 import { generateKit, normaliseInput, providers } from "./ai.js";
 import { createPage, loadPage, renderPage } from "./page.js";
-import { createBot, loadBot, publicBot, authorised, runBot, runAllBots, inboxReceive } from "./bot.js";
+import { createBot, loadBot, stopBot, publicBot, authorised, runBot, runAllBots, inboxReceive } from "./bot.js";
 import { channelFeed, resolveChannel } from "./youtube.js";
 
 async function api(request, env, url) {
@@ -75,7 +75,7 @@ async function api(request, env, url) {
       return json({ posted, bot: publicBot(bot) });
     }
     if (method === "DELETE") {
-      await env.KV.delete(`bot:${bot.id}`);
+      await stopBot(env, bot.id);
       return json({ deleted: true });
     }
   }

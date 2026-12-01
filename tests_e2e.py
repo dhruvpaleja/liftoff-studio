@@ -89,4 +89,4 @@ s, d = req("POST", "/api/bots", {"channel": "@NASA", "target": "discord", "webho
 s, d = req("POST", "/api/bots", {"channel": "@NASA", "target": "telegram", "botToken": "nope", "chatId": "123"}); check("bot rejects bad Telegram token", s == 400)
 s, d = req("POST", "/api/inbox/abcdefghij/webhook", {"content": "hello from curl", "username": "test"}); check("demo webhook accepts Discord payload", s == 204)
 
-print(f"\n{sum(ok for _, ok in results)}/{len(results)} passed")
+print(f"\n{sum(1 for _, ok in results if ok)}/{len(results)} passed")

@@ -76,8 +76,15 @@ export async function createBot(env, body, origin) {
 }
 
 export async function loadBot(env, id) {
-  const raw = await env.KV.get(`bot:${id}`);
-  return raw ? JSON.parse(raw) : null;
+  const raw = await env.KV.get(`bot:${id}`, { cacheTtl: 30 });
+  const bot = raw ? JSON.parse(raw) : null;
+  return bot && !bot.deleted ? bot : null;
+}
+
+// Stopping overwrites the record with a tombstone (a write is visible sooner
+// than a delete across KV's edge caches), then it expires on its own.
+export async function stopBot(env, id) {
+  await env.KV.put(`bot:${id}`, JSON.stringify({ deleted: true, at: new Date().toISOString() }), { expirationTtl: 86400 });
 }
 
 export async function authorised(bot, secret) {
