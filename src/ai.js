@@ -168,52 +168,86 @@ export function tidy(raw, input) {
   };
 }
 
-// Gemini (if a GEMINI_API_KEY secret is set) with JSON output.
-async function gemini(env, messages, { maxTokens = 1800, temperature = 0.8, json = true } = {}) {
-  const model = env.GEMINI_MODEL || "gemini-2.5-flash";
+// ---- Provider chain: Gemini → Groq → Workers AI. Each is used only if its key
+// is set; any failure falls through to the next, so generation never breaks.
+
+const GEMINI_DEFAULT = "gemini-3.8-flash";
+const GROQ_DEFAULT = "openai/gpt-oss-120b";
+
+export function providers(env) {
+  const list = [];
+  if (env.GEMINI_API_KEY) list.push(`google/${env.GEMINI_MODEL || GEMINI_DEFAULT}`);
+  if (env.GROQ_API_KEY) list.push(`groq/${env.GROQ_MODEL || GROQ_DEFAULT}`);
+  list.push(MODEL);
+  return list;
+}
+
+async function gemini(env, messages, { maxTokens = 4000, temperature = 0.8, json = true } = {}) {
+  const model = env.GEMINI_MODEL || GEMINI_DEFAULT;
   const system = messages.find((m) => m.role === "system")?.content || "";
   const user = messages.filter((m) => m.role !== "system").map((m) => m.content).join("\n\n");
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+  const call = () => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: "POST",
     headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: system }] },
       contents: [{ role: "user", parts: [{ text: user }] }],
-      generationConfig: {
-        temperature,
-        maxOutputTokens: maxTokens,
-        ...(json ? { responseMimeType: "application/json", responseJsonSchema: SCHEMA } : {}),
-      },
+      generationConfig: { temperature, maxOutputTokens: maxTokens, ...(json ? { responseMimeType: "application/json" } : {}) },
     }),
   });
+  let res = await call();
+  // Gemini returns 503/429 when busy; one short retry usually gets through.
+  if (res.status === 503 || res.status === 429) {
+    await new Promise((r) => setTimeout(r, 1500));
+    res = await call();
+  }
   const d = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(`Gemini ${res.status}: ${d.error?.message || "error"}`);
-  const text = d.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
+  const text = d.candidates?.[0]?.content?.parts?.filter((p) => !p.thought).map((p) => p.text || "").join("") || "";
   if (!text) throw new Error("Gemini returned nothing");
   return { text, model: `google/${model}` };
 }
 
+async function groq(env, messages, { maxTokens = 4000, temperature = 0.8, json = true } = {}) {
+  const model = env.GROQ_MODEL || GROQ_DEFAULT;
+  const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${env.GROQ_API_KEY}` },
+    body: JSON.stringify({
+      model,
+      messages,
+      temperature,
+      max_completion_tokens: maxTokens,
+      ...(json ? { response_format: { type: "json_object" } } : {}),
+    }),
+  });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(`Groq ${res.status}: ${d.error?.message || "error"}`);
+  const text = d.choices?.[0]?.message?.content || "";
+  if (!text) throw new Error("Groq returned nothing");
+  return { text, model: `groq/${model}` };
+}
+
+async function chain(env, messages, opts = {}) {
+  const tries = [];
+  if (env.GEMINI_API_KEY) tries.push(() => gemini(env, messages, opts));
+  if (env.GROQ_API_KEY) tries.push(() => groq(env, messages, opts));
+  tries.push(() => workersAI(env, messages, opts), () => workersAI(env, messages, opts));
+  return tries;
+}
+
 export async function generateKit(env, input) {
   const messages = prompt(input);
-  if (env.GEMINI_API_KEY) {
-    try {
-      const g = await gemini(env, messages);
-      const kit = tidy(parseLoose(g.text), input);
-      if (kit.titles.length && kit.description) return { ...kit, model: g.model };
-    } catch (e) {
-      console.log("gemini failed, falling back to Workers AI:", e.message);
-    }
-  }
-  // Two attempts: a model occasionally returns broken JSON; retrying is cheap.
   let last;
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (const run of await chain(env, messages)) {
     try {
-      const w = await workersAI(env, messages);
-      const kit = tidy(parseLoose(w.text), input);
-      if (kit.titles.length >= 3 && kit.description) return { ...kit, model: w.model };
-      last = new Error("The model returned an incomplete kit");
+      const r = await run();
+      const kit = tidy(parseLoose(r.text), input);
+      if (kit.titles.length >= 3 && kit.description) return { ...kit, model: r.model };
+      last = new Error(`${r.model} returned an incomplete kit`);
     } catch (e) {
       last = e;
+      console.log("provider failed:", e.message);
     }
   }
   throw new Error(`${last?.message || "Generation failed"}. Try again.`);
@@ -229,16 +263,12 @@ export async function botCaption(env, video) {
     },
     { role: "user", content: `Title: ${video.title}\nChannel: ${video.channel}\nDescription: ${video.description || ""}` },
   ];
-  if (env.GEMINI_API_KEY) {
+  for (const run of await chain(env, messages, { maxTokens: 400, temperature: 0.7, json: false })) {
     try {
-      const g = await gemini(env, messages, { maxTokens: 80, temperature: 0.7, json: false });
-      return clip(g.text.replace(/^["']|["']$/g, "").split("\n")[0], 160);
+      const r = await run();
+      const line = r.text.trim().split("\n")[0].replace(/^["']|["']$/g, "");
+      if (line) return clip(line, 160);
     } catch {}
   }
-  try {
-    const w = await workersAI(env, messages, { maxTokens: 80, temperature: 0.7 });
-    return clip(w.text.trim().split("\n")[0].replace(/^["']|["']$/g, ""), 160);
-  } catch {
-    return "";
-  }
+  return "";
 }

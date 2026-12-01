@@ -1,5 +1,5 @@
 import { json, fail, readJson, rateLimit } from "./util.js";
-import { generateKit, normaliseInput, MODEL } from "./ai.js";
+import { generateKit, normaliseInput, providers } from "./ai.js";
 import { createPage, loadPage, renderPage } from "./page.js";
 import { createBot, loadBot, publicBot, authorised, runBot, runAllBots, inboxReceive } from "./bot.js";
 import { channelFeed, resolveChannel } from "./youtube.js";
@@ -11,7 +11,7 @@ async function api(request, env, url) {
   let m;
 
   if (pathname === "/api/health") {
-    return json({ ok: true, ai: env.GEMINI_API_KEY ? `google/${env.GEMINI_MODEL || "gemini-2.5-flash"}` : MODEL });
+    return json({ ok: true, ai: providers(env)[0], chain: providers(env) });
   }
 
   // 1. Idea Machine
