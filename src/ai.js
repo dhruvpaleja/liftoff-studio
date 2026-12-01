@@ -2,6 +2,7 @@
 // Runs on Workers AI (no API key to leak), asks for strict JSON, then
 // validates the result against YouTube's real limits before returning it.
 
+import Anthropic from "@anthropic-ai/sdk";
 import { clip } from "./util.js";
 
 export const MODEL = "@cf/openai/gpt-oss-120b";
@@ -210,6 +211,7 @@ const GROQ_DEFAULT = "openai/gpt-oss-120b";
 
 export function providers(env) {
   const list = [];
+  if (env.ANTHROPIC_API_KEY) list.push(`anthropic/${env.CLAUDE_MODEL || CLAUDE_DEFAULT}`);
   list.push(MODEL);
   if (env.GROQ_API_KEY) list.push(`groq/${env.GROQ_MODEL || GROQ_DEFAULT}`);
   if (env.GEMINI_API_KEY) list.push(`google/${env.GEMINI_MODEL || GEMINI_DEFAULT}`);
@@ -262,11 +264,92 @@ async function groq(env, messages, { maxTokens = 4000, temperature = 0.8, json =
   return { text, model: `groq/${model}` };
 }
 
+// ---- Claude Sonnet 5.5 at low effort, behind a hard spending cap.
+// Every call's real cost (from the usage the API returns) is added to a KV
+// counter. Before each call we check that even a worst-case response would
+// still fit under the cap; once it wouldn't, Claude is skipped and the rest of
+// the chain (Workers AI, Groq, Gemini) carries on.
+
+const CLAUDE_DEFAULT = "claude-sonnet-5-5";
+// USD per million tokens for Claude Sonnet 5.5.
+const PRICE = { input: 2, output: 10, cacheWrite: 2.5, cacheRead: 0.1 };
+const HARD_MAX_USD = 10; // never more than this, whatever the env var says
+const SPEND_KEY = "spend:claude:total";
+
+export function claudeBudget(env) {
+  const asked = Number(env.CLAUDE_BUDGET_USD);
+  return Math.min(Number.isFinite(asked) && asked > 0 ? asked : 5, HARD_MAX_USD);
+}
+
+export async function claudeSpent(env) {
+  return Number((await env.KV.get(SPEND_KEY).catch(() => null)) || 0);
+}
+
+const usd = (u = {}) =>
+  ((u.input_tokens || 0) * PRICE.input +
+    (u.output_tokens || 0) * PRICE.output +
+    (u.cache_creation_input_tokens || 0) * PRICE.cacheWrite +
+    (u.cache_read_input_tokens || 0) * PRICE.cacheRead) /
+  1e6;
+
+// Same schema, in the strict form structured outputs need.
+const strict = (s) =>
+  s.type === "object"
+    ? { ...s, additionalProperties: false, properties: Object.fromEntries(Object.entries(s.properties).map(([k, v]) => [k, strict(v)])) }
+    : s.type === "array"
+    ? { ...s, items: strict(s.items) }
+    : s;
+const KIT_SCHEMA = strict(SCHEMA);
+
+async function claude(env, messages, { maxTokens = 4000, json = true } = {}) {
+  const model = env.CLAUDE_MODEL || CLAUDE_DEFAULT;
+  const system = messages.find((m) => m.role === "system")?.content || "";
+  const user = messages.filter((m) => m.role !== "system").map((m) => m.content).join("\n\n");
+
+  // Worst case for this call: the whole prompt plus every allowed output token.
+  // (One token per character over-counts English, so it stays safe for Hindi too.)
+  const worst = ((system.length + user.length) * PRICE.input + maxTokens * PRICE.output) / 1e6;
+  const spent = await claudeSpent(env);
+  if (spent + worst > claudeBudget(env)) throw new Error(`Claude budget used ($${spent.toFixed(2)} of $${claudeBudget(env)})`);
+
+  const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, timeout: 30000, maxRetries: 0 });
+  let r;
+  try {
+    r = await client.messages.create({
+      model,
+      max_tokens: maxTokens,
+      system,
+      messages: [{ role: "user", content: user }],
+      output_config: { effort: "low", ...(json ? { format: { type: "json_schema", schema: KIT_SCHEMA } } : {}) },
+    });
+  } catch (e) {
+    if (e instanceof Anthropic.RateLimitError || (e instanceof Anthropic.APIError && e.status >= 500)) {
+      await env.KV.put("cool:claude", "1", { expirationTtl: 300 }).catch(() => {});
+    }
+    throw new Error(`Claude ${e.status || ""}: ${e.message}`);
+  }
+
+  // Count the spend before anything else, even if the reply turns out unusable.
+  // Re-read first so a call that finished meanwhile isn't overwritten.
+  const cost = usd(r.usage);
+  const total = Math.max(await claudeSpent(env), spent) + cost;
+  await env.KV.put(SPEND_KEY, String(total)).catch(() => {});
+  console.log("claude", model, JSON.stringify({ in: r.usage?.input_tokens, out: r.usage?.output_tokens, cost: cost.toFixed(5), total: total.toFixed(4) }));
+
+  if (r.stop_reason === "refusal") throw new Error("Claude declined this one");
+  if (r.stop_reason === "max_tokens") throw new Error("Claude ran out of room");
+  const text = r.content.filter((b) => b.type === "text").map((b) => b.text).join("");
+  if (!text) throw new Error("Claude returned nothing");
+  return { text, model: `anthropic/${model}` };
+}
+
 async function chain(env, messages, opts = {}) {
   const tries = [];
   const cooling = env.GEMINI_API_KEY ? await env.KV.get("cool:gemini").catch(() => null) : null;
-  // Cloudflare Workers AI first (best output in our tests), then Groq (fastest),
-  // then Gemini, then one more Workers AI attempt.
+  const claudeBusy = env.ANTHROPIC_API_KEY ? await env.KV.get("cool:claude").catch(() => null) : null;
+  // Claude Sonnet first while there's budget, then Cloudflare Workers AI (best
+  // of the free ones in our tests), Groq (fastest), Gemini, one more Workers AI.
+  if (env.ANTHROPIC_API_KEY && !claudeBusy) tries.push(() => claude(env, messages, opts));
   tries.push(() => workersAI(env, messages, opts));
   if (env.GROQ_API_KEY) tries.push(() => groq(env, messages, opts));
   if (env.GEMINI_API_KEY && !cooling) tries.push(() => gemini(env, messages, opts));

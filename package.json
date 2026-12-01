@@ -3,6 +3,14 @@
   "private": true,
   "type": "module",
   "description": "Release kit for AI film and music studios: idea machine, release pages and a release bot on Cloudflare Workers.",
-  "scripts": { "dev": "wrangler dev --remote", "deploy": "wrangler deploy" },
-  "devDependencies": { "wrangler": "^4.85.0" }
+  "scripts": {
+    "dev": "wrangler dev --remote",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.85.0"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.15.0"
+  }
 }

@@ -1,5 +1,5 @@
 import { json, fail, readJson, rateLimit } from "./util.js";
-import { generateKit, normaliseInput, providers } from "./ai.js";
+import { generateKit, normaliseInput, providers, claudeBudget, claudeSpent } from "./ai.js";
 import { createPage, loadPage, renderPage } from "./page.js";
 import { createBot, loadBot, stopBot, publicBot, authorised, runBot, runAllBots, inboxReceive } from "./bot.js";
 import { channelFeed, resolveChannel } from "./youtube.js";
@@ -13,8 +13,18 @@ async function api(request, env, url) {
   if (pathname === "/api/health") {
     const chain = providers(env);
     const cooling = !!(await env.KV.get("cool:gemini"));
-    const active = chain.find((m) => !(cooling && m.startsWith("google/")));
-    return json({ ok: true, ai: active, chain, geminiCoolingDown: cooling });
+    const spent = await claudeSpent(env);
+    const cap = claudeBudget(env);
+    // Claude counts as out once less than a worst-case call (~5 cents) is left.
+    const claudeOut = !env.ANTHROPIC_API_KEY || spent > cap - 0.05 || !!(await env.KV.get("cool:claude"));
+    const active = chain.find((m) => !(cooling && m.startsWith("google/")) && !(claudeOut && m.startsWith("anthropic/")));
+    return json({
+      ok: true,
+      ai: active,
+      chain,
+      geminiCoolingDown: cooling,
+      claude: env.ANTHROPIC_API_KEY ? { spentUsd: +spent.toFixed(4), capUsd: cap, available: !claudeOut } : null,
+    });
   }
 
   // 1. Idea Machine

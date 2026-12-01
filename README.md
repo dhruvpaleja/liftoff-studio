@@ -18,6 +18,7 @@ A release kit for an AI film and music studio. It does all three tools from the 
 
 - **It knows YouTube's limits, not just the model's output.** Titles show a character meter against the 70 characters that fit in search. The description highlights the ~150 characters shown before "...more". The first 3 hashtags are marked because YouTube shows them above the title. Tags are trimmed to YouTube's 500-character limit. The server strips any URL the model invents, so the kit pastes straight into YouTube Studio.
 - **No API keys required, and it never breaks.** Everything runs on one Cloudflare Worker: Workers AI for text (`gpt-oss-120b`, Llama 3.3 70B fallback) and images (FLUX.1 schnell), KV for storage, a cron trigger for the bot. Optional `GEMINI_API_KEY` / `GROQ_API_KEY` secrets put Gemini 3.8 Flash and Groq in front. If a provider is overloaded, a circuit breaker skips it for 10 minutes so users never wait on it.
+- **Claude Sonnet, on a hard budget.** With `ANTHROPIC_API_KEY` set, Claude Sonnet 5.5 (low effort, JSON-schema output) writes kits first. Each call's real cost is worked out from the token usage the API returns and added to a counter in KV. Before every call the Worker checks that even a worst-case reply still fits under the cap ($5 by default via `CLAUDE_BUDGET_USD`, never above $10). Once it doesn't, Claude is skipped and the free providers take over. `/api/health` shows the spend.
 - **The model can't sneak in fake dates.** Any year the user didn't type is stripped from titles, tags, hashtags and the description on the server.
 - **The bot never spams a backlog.** When a bot starts, every existing upload is marked as seen. It posts oldest first, at most 3 per check, and can skip Shorts.
 - **Secrets are handled carefully.** Every bot and page gets a random key. Only its SHA-256 hash is stored, and the key is needed to test or stop a bot. Discord webhooks are only accepted on discord.com, and Telegram tokens are checked against BotFather's format. The read API never returns webhook URLs or tokens. Each endpoint is rate-limited per IP so nobody can burn the free AI quota.
@@ -31,7 +32,9 @@ wrangler login
 wrangler kv namespace create KV     # put the id in wrangler.jsonc
 wrangler dev --remote               # Workers AI needs --remote
 wrangler deploy
-# optional: Gemini and/or Groq in front of Workers AI
+# optional: Claude Sonnet first (capped spend), Gemini and/or Groq as extra fallbacks
+wrangler secret put ANTHROPIC_API_KEY
+wrangler secret put CLAUDE_BUDGET_USD   # e.g. 5; anything above 10 is treated as 10
 wrangler secret put GEMINI_API_KEY
 wrangler secret put GROQ_API_KEY
 ```
