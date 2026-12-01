@@ -312,7 +312,13 @@ async function claude(env, messages, { maxTokens = 4000, json = true } = {}) {
   const spent = await claudeSpent(env);
   if (spent + worst > claudeBudget(env)) throw new Error(`Claude budget used ($${spent.toFixed(2)} of $${claudeBudget(env)})`);
 
-  const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, timeout: 30000, maxRetries: 0 });
+  // Keys that aren't scoped to one workspace must name it on every request.
+  const client = new Anthropic({
+    apiKey: env.ANTHROPIC_API_KEY,
+    timeout: 30000,
+    maxRetries: 0,
+    ...(env.ANTHROPIC_WORKSPACE_ID ? { defaultHeaders: { "anthropic-workspace-id": env.ANTHROPIC_WORKSPACE_ID } } : {}),
+  });
   let r;
   try {
     r = await client.messages.create({
