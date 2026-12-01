@@ -13,7 +13,7 @@ async function api(request, env, url) {
   if (pathname === "/api/health") {
     const chain = providers(env);
     const cooling = !!(await env.KV.get("cool:gemini"));
-    const active = cooling ? chain.find((m) => !m.startsWith("google/")) : chain[0];
+    const active = chain.find((m) => !(cooling && m.startsWith("google/")));
     return json({ ok: true, ai: active, chain, geminiCoolingDown: cooling });
   }
 

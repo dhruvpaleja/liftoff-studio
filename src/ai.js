@@ -76,21 +76,32 @@ export function normaliseInput(b = {}) {
   return input;
 }
 
+const LANG_GUIDE = {
+  Hinglish: "Hinglish: Hindi words written in Roman script mixed with English, the way young Indians text (e.g. 'Kya scene hai', 'dil se'). Never Devanagari, never pure English.",
+  Hindi: "Hindi in Devanagari script.",
+};
+
 function prompt(i) {
+  const lang = LANG_GUIDE[i.language] || i.language;
   return [
     {
       role: "system",
-      content: `You are the release strategist for an AI film and music studio. You write YouTube packaging that gets clicks without lying.
+      content: `OUTPUT LANGUAGE: ${lang} Titles, description, thumbnail text, pinned comment and Shorts hooks must all be in this language. Hashtags and tags may mix in English.
+
+You are the release strategist for an AI film and music studio. You write YouTube packaging that gets clicks without lying.
 Rules:
 - Titles: exactly 6 options, each 40-70 characters, each a different angle: curiosity, emotion, story, specificity, search, bold. Full, specific titles (not 3-word labels). No clickbait the video can't deliver. No ALL CAPS sentences, at most one emoji per title.
 - Description: use real line breaks (\\n). Line 1-2: a hook under 150 characters (only this shows before "...more"). Blank line. 2-4 short lines about the work. Blank line. "Credits" on its own line, then one "Role: Name" per line built ONLY from the credits given (if none, just the artist/studio). Never invent URLs, streaming links, people, awards or numbers. Blank line. Last line: exactly 3 hashtags.
 - Hashtags: 10-15, relevant and specific, no spaces inside a hashtag, most important first (YouTube shows the first 3 above the title).
 - Tags: 12-20 search phrases people would actually type.
 - Never mention months, years or release dates anywhere unless the user gave them.
+- Never invent runtimes, durations ("2-minute"), episode numbers, view counts or any number that isn't in the input.
+- Never put the angle name itself in a title (no "Bold ...", "Curiosity ...", "Story of ...").
+- Every title must contain a concrete image or detail from the topic. Avoid filler like "journey", "vibes", "experience", "unforgettable", "must-watch".
 - thumbnail_text: 3 options, max 4 words each.
 - pinned_comment: one line that starts a conversation.
 - shorts_hooks: 3 hooks for 15-30s Shorts cut from this release, each one sentence.
-Write in ${i.language}. Reply with one JSON object only, exactly this shape:
+Reminder: write in ${lang} Reply with one JSON object only, exactly this shape:
 {"titles":[{"title":"...","angle":"curiosity"}],"description":"...","hashtags":["#..."],"tags":["..."],"thumbnail_text":["..."],"pinned_comment":"...","shorts_hooks":["..."]}`,
     },
     {
@@ -131,6 +142,8 @@ export function tidy(raw, input) {
   const dropYears = (t) =>
     String(t || "")
       .replace(YEAR, (y) => (given.has(y) ? y : ""))
+      // Invented runtimes ("3-Minute Chill", "2 min teaser") unless the user typed one.
+      .replace(/\b\d+\s*[-‑]?\s*(?:minutes?|mins?|seconds?|secs?|hours?|hrs?|bpm)\b/gi, (m) => (JSON.stringify(input).toLowerCase().includes(m.toLowerCase()) ? m : ""))
       .replace(/\s*[,–—|-]\s*(?=[,–—|-]|$)/g, "")
       .replace(/\(\s*\)/g, "")
       .replace(/[ \t]{2,}/g, " ")
@@ -197,9 +210,9 @@ const GROQ_DEFAULT = "openai/gpt-oss-120b";
 
 export function providers(env) {
   const list = [];
-  if (env.GEMINI_API_KEY) list.push(`google/${env.GEMINI_MODEL || GEMINI_DEFAULT}`);
-  if (env.GROQ_API_KEY) list.push(`groq/${env.GROQ_MODEL || GROQ_DEFAULT}`);
   list.push(MODEL);
+  if (env.GROQ_API_KEY) list.push(`groq/${env.GROQ_MODEL || GROQ_DEFAULT}`);
+  if (env.GEMINI_API_KEY) list.push(`google/${env.GEMINI_MODEL || GEMINI_DEFAULT}`);
   return list;
 }
 
@@ -231,12 +244,14 @@ async function groq(env, messages, { maxTokens = 4000, temperature = 0.8, json =
   const model = env.GROQ_MODEL || GROQ_DEFAULT;
   const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
     method: "POST",
+    signal: AbortSignal.timeout(20000),
     headers: { "content-type": "application/json", authorization: `Bearer ${env.GROQ_API_KEY}` },
     body: JSON.stringify({
       model,
       messages,
       temperature,
       max_completion_tokens: maxTokens,
+      ...(model.includes("gpt-oss") ? { reasoning_effort: env.GROQ_REASONING || "low" } : {}),
       ...(json ? { response_format: { type: "json_object" } } : {}),
     }),
   });
@@ -250,9 +265,12 @@ async function groq(env, messages, { maxTokens = 4000, temperature = 0.8, json =
 async function chain(env, messages, opts = {}) {
   const tries = [];
   const cooling = env.GEMINI_API_KEY ? await env.KV.get("cool:gemini").catch(() => null) : null;
-  if (env.GEMINI_API_KEY && !cooling) tries.push(() => gemini(env, messages, opts));
+  // Cloudflare Workers AI first (best output in our tests), then Groq (fastest),
+  // then Gemini, then one more Workers AI attempt.
+  tries.push(() => workersAI(env, messages, opts));
   if (env.GROQ_API_KEY) tries.push(() => groq(env, messages, opts));
-  tries.push(() => workersAI(env, messages, opts), () => workersAI(env, messages, opts));
+  if (env.GEMINI_API_KEY && !cooling) tries.push(() => gemini(env, messages, opts));
+  tries.push(() => workersAI(env, messages, opts));
   return tries;
 }
 
@@ -263,8 +281,9 @@ export async function generateKit(env, input) {
     try {
       const r = await run();
       const kit = tidy(parseLoose(r.text), input);
-      if (kit.titles.length >= 3 && kit.description) return { ...kit, model: r.model };
+      if (kit.titles.length >= 5 && kit.description && kit.hashtags.length >= 5 && kit.tags.length >= 5) return { ...kit, model: r.model };
       last = new Error(`${r.model} returned an incomplete kit`);
+      console.log("incomplete kit from", r.model, JSON.stringify({ t: kit.titles.length, h: kit.hashtags.length, g: kit.tags.length, d: !!kit.description }));
     } catch (e) {
       last = e;
       console.log("provider failed:", e.message);
