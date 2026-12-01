@@ -82,6 +82,8 @@ $("#kitForm").addEventListener("submit", async (e) => {
   const btn = $("#genBtn");
   btn.disabled = true;
   const timer = loadingView();
+  const out = $("#kitOut").getBoundingClientRect();
+  if (out.top < 60 || out.top > innerHeight * 0.6) $("#kitOut").scrollIntoView({ behavior: "smooth", block: "start" });
   const t0 = performance.now();
   try {
     const kit = await api("/api/kit", {

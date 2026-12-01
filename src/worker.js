@@ -11,7 +11,10 @@ async function api(request, env, url) {
   let m;
 
   if (pathname === "/api/health") {
-    return json({ ok: true, ai: providers(env)[0], chain: providers(env) });
+    const chain = providers(env);
+    const cooling = !!(await env.KV.get("cool:gemini"));
+    const active = cooling ? chain.find((m) => !m.startsWith("google/")) : chain[0];
+    return json({ ok: true, ai: active, chain, geminiCoolingDown: cooling });
   }
 
   // 1. Idea Machine

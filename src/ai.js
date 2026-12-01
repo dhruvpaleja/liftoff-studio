@@ -124,6 +124,27 @@ const hashtag = (h) =>
 
 // Enforce YouTube's limits so the kit can be pasted straight into Studio.
 export function tidy(raw, input) {
+  // Models love to add "2026" to titles. Drop any year the user never typed.
+  const given = new Set((JSON.stringify(input).match(/\b(19|20)\d{2}\b/g) || []));
+  const YEAR = /\b(?:19|20)\d{2}\b/g;
+  const hasNewYear = (t) => (String(t).match(/(?:19|20)\d{2}/g) || []).some((y) => !given.has(y));
+  const dropYears = (t) =>
+    String(t || "")
+      .replace(YEAR, (y) => (given.has(y) ? y : ""))
+      .replace(/\s*[,–—|-]\s*(?=[,–—|-]|$)/g, "")
+      .replace(/\(\s*\)/g, "")
+      .replace(/[ \t]{2,}/g, " ")
+      .replace(/\s+([,.!?])/g, "$1")
+      .trim();
+  raw = {
+    ...raw,
+    titles: (raw.titles || []).map((t) => (typeof t === "string" ? dropYears(t) : { ...t, title: dropYears(t.title) })),
+    description: String(raw.description || "").split("\n").map(dropYears).join("\n"),
+    hashtags: (raw.hashtags || []).filter((h) => !hasNewYear(h)),
+    tags: (raw.tags || []).filter((t) => !hasNewYear(t)),
+    thumbnail_text: (raw.thumbnail_text || []).map(dropYears),
+    shorts_hooks: (raw.shorts_hooks || []).map(dropYears),
+  };
   const titles = (raw.titles || [])
     .map((t) => ({ title: clip(typeof t === "string" ? t : t.title, 100), angle: clip(t.angle, 40) || "Angle" }))
     .filter((t) => t.title)
@@ -188,6 +209,7 @@ async function gemini(env, messages, { maxTokens = 4000, temperature = 0.8, json
   const user = messages.filter((m) => m.role !== "system").map((m) => m.content).join("\n\n");
   const call = () => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: "POST",
+    signal: AbortSignal.timeout(12000),
     headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: system }] },
@@ -195,12 +217,9 @@ async function gemini(env, messages, { maxTokens = 4000, temperature = 0.8, json
       generationConfig: { temperature, maxOutputTokens: maxTokens, ...(json ? { responseMimeType: "application/json" } : {}) },
     }),
   });
-  let res = await call();
-  // Gemini returns 503/429 when busy; one short retry usually gets through.
-  if (res.status === 503 || res.status === 429) {
-    await new Promise((r) => setTimeout(r, 1500));
-    res = await call();
-  }
+  const res = await call();
+  // Busy (503/429): skip Gemini for 10 minutes instead of making every user wait.
+  if (res.status === 503 || res.status === 429) await env.KV.put("cool:gemini", "1", { expirationTtl: 600 }).catch(() => {});
   const d = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(`Gemini ${res.status}: ${d.error?.message || "error"}`);
   const text = d.candidates?.[0]?.content?.parts?.filter((p) => !p.thought).map((p) => p.text || "").join("") || "";
@@ -230,7 +249,8 @@ async function groq(env, messages, { maxTokens = 4000, temperature = 0.8, json =
 
 async function chain(env, messages, opts = {}) {
   const tries = [];
-  if (env.GEMINI_API_KEY) tries.push(() => gemini(env, messages, opts));
+  const cooling = env.GEMINI_API_KEY ? await env.KV.get("cool:gemini").catch(() => null) : null;
+  if (env.GEMINI_API_KEY && !cooling) tries.push(() => gemini(env, messages, opts));
   if (env.GROQ_API_KEY) tries.push(() => groq(env, messages, opts));
   tries.push(() => workersAI(env, messages, opts), () => workersAI(env, messages, opts));
   return tries;

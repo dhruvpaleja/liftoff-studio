@@ -156,7 +156,7 @@ ${p.videoId ? `<div class="player"><iframe src="https://www.youtube-nocookie.com
 <footer><span>${esc(p.artist || "")}</span><a href="${origin}/">Made with Liftoff</a></footer>
 </main>
 <script>
-document.getElementById('share').onclick=async()=>{const d={title:${JSON.stringify(p.title)},url:location.href};try{if(navigator.share)await navigator.share(d);else{await navigator.clipboard.writeText(location.href);share.textContent='Link copied'}}catch{}};
+document.getElementById('share').onclick=async()=>{const d={title:${JSON.stringify(p.title).replace(/</g, "\\u003c")},url:location.href};try{if(navigator.share)await navigator.share(d);else{await navigator.clipboard.writeText(location.href);share.textContent='Link copied'}}catch{}};
 const c=document.querySelector('.count');if(c){const t=new Date(c.dataset.at);const f=()=>{let s=Math.max(0,(t-Date.now())/1e3|0);if(!s){c.textContent='Out now';return}const d=s/86400|0,h=s%86400/3600|0,m=s%3600/60|0;c.textContent='Premieres in '+(d?d+'d ':'')+h+'h '+m+'m'};f();setInterval(f,30000)}
 </script>
 </body></html>`;
