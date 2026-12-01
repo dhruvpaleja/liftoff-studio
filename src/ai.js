@@ -1,0 +1,244 @@
+// The Idea Machine: topic in, a YouTube-ready release kit out.
+// Runs on Workers AI (no API key to leak), asks for strict JSON, then
+// validates the result against YouTube's real limits before returning it.
+
+import { clip } from "./util.js";
+
+export const MODEL = "@cf/openai/gpt-oss-120b";
+const FALLBACK = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+
+// Pull the assistant text out of either Workers AI response shape
+// (Responses-API style for gpt-oss, chat style for Llama).
+function textOf(r) {
+  if (typeof r?.response === "string") return r.response;
+  if (r?.response && typeof r.response === "object") return JSON.stringify(r.response);
+  const msg = (r?.output || []).filter((o) => o.type === "message").pop();
+  const t = msg?.content?.map((c) => c.text || "").join("");
+  return t || r?.choices?.[0]?.message?.content || "";
+}
+
+async function workersAI(env, messages, { maxTokens = 2400, temperature = 0.8 } = {}) {
+  const system = messages.find((m) => m.role === "system")?.content || "";
+  const user = messages.filter((m) => m.role !== "system").map((m) => m.content).join("\n\n");
+  try {
+    const r = await env.AI.run(MODEL, { instructions: system, input: user, reasoning: { effort: "low" } });
+    const text = textOf(r);
+    if (text) return { text, model: MODEL };
+  } catch (e) {
+    console.log("gpt-oss failed:", e.message);
+  }
+  const r = await env.AI.run(FALLBACK, { messages, max_tokens: maxTokens, temperature });
+  return { text: textOf(r), model: FALLBACK };
+}
+
+const SCHEMA = {
+  type: "object",
+  properties: {
+    titles: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: { title: { type: "string" }, angle: { type: "string" } },
+        required: ["title", "angle"],
+      },
+    },
+    description: { type: "string" },
+    hashtags: { type: "array", items: { type: "string" } },
+    tags: { type: "array", items: { type: "string" } },
+    thumbnail_text: { type: "array", items: { type: "string" } },
+    pinned_comment: { type: "string" },
+    shorts_hooks: { type: "array", items: { type: "string" } },
+  },
+  required: ["titles", "description", "hashtags", "tags", "thumbnail_text", "pinned_comment", "shorts_hooks"],
+};
+
+const KINDS = {
+  song: "a new song release",
+  music_video: "a music video",
+  short_film: "an AI short film",
+  trailer: "a film trailer or teaser",
+  lyric_video: "a lyric video",
+};
+
+export function normaliseInput(b = {}) {
+  const kind = KINDS[b.kind] ? b.kind : "song";
+  const input = {
+    kind,
+    topic: clip(b.topic, 600),
+    artist: clip(b.artist, 80),
+    mood: clip(b.mood, 80),
+    audience: clip(b.audience, 120),
+    language: clip(b.language, 40) || "English",
+    credits: clip(b.credits, 600),
+    keywords: clip(b.keywords, 200),
+  };
+  if (input.topic.length < 3) throw new Error("Describe the song or film in a few words");
+  return input;
+}
+
+function prompt(i) {
+  return [
+    {
+      role: "system",
+      content: `You are the release strategist for an AI film and music studio. You write YouTube packaging that gets clicks without lying.
+Rules:
+- Titles: exactly 6 options, each 40-70 characters, each a different angle: curiosity, emotion, story, specificity, search, bold. Full, specific titles (not 3-word labels). No clickbait the video can't deliver. No ALL CAPS sentences, at most one emoji per title.
+- Description: use real line breaks (\\n). Line 1-2: a hook under 150 characters (only this shows before "...more"). Blank line. 2-4 short lines about the work. Blank line. "Credits" on its own line, then one "Role: Name" per line built ONLY from the credits given (if none, just the artist/studio). Never invent URLs, streaming links, people, awards or numbers. Blank line. Last line: exactly 3 hashtags.
+- Hashtags: 10-15, relevant and specific, no spaces inside a hashtag, most important first (YouTube shows the first 3 above the title).
+- Tags: 12-20 search phrases people would actually type.
+- Never mention months, years or release dates anywhere unless the user gave them.
+- thumbnail_text: 3 options, max 4 words each.
+- pinned_comment: one line that starts a conversation.
+- shorts_hooks: 3 hooks for 15-30s Shorts cut from this release, each one sentence.
+Write in ${i.language}. Reply with one JSON object only, exactly this shape:
+{"titles":[{"title":"...","angle":"curiosity"}],"description":"...","hashtags":["#..."],"tags":["..."],"thumbnail_text":["..."],"pinned_comment":"...","shorts_hooks":["..."]}`,
+    },
+    {
+      role: "user",
+      content: `Release type: ${KINDS[i.kind]}
+Topic / concept: ${i.topic}
+Artist or studio: ${i.artist || "(not given)"}
+Mood: ${i.mood || "(not given)"}
+Audience: ${i.audience || "(not given)"}
+Keywords to include: ${i.keywords || "(none)"}
+Credits: ${i.credits || "(none)"}`,
+    },
+  ];
+}
+
+function parseLoose(out) {
+  if (out && typeof out === "object" && !Array.isArray(out)) return out;
+  const s = String(out || "");
+  const start = s.indexOf("{");
+  const end = s.lastIndexOf("}");
+  if (start < 0 || end < start) throw new Error("The model didn't return JSON");
+  return JSON.parse(s.slice(start, end + 1));
+}
+
+const hashtag = (h) =>
+  "#" +
+  String(h || "")
+    .replace(/^#+/, "")
+    .replace(/[^\p{L}\p{N}_]/gu, "")
+    .slice(0, 40);
+
+// Enforce YouTube's limits so the kit can be pasted straight into Studio.
+export function tidy(raw, input) {
+  const titles = (raw.titles || [])
+    .map((t) => ({ title: clip(typeof t === "string" ? t : t.title, 100), angle: clip(t.angle, 40) || "Angle" }))
+    .filter((t) => t.title)
+    .slice(0, 6)
+    .map((t) => ({ ...t, chars: [...t.title].length, ok: [...t.title].length <= 70 }));
+
+  const seen = new Set();
+  const hashtags = (raw.hashtags || [])
+    .map(hashtag)
+    .filter((h) => h.length > 2 && !seen.has(h.toLowerCase()) && seen.add(h.toLowerCase()))
+    .slice(0, 15);
+
+  // YouTube allows 500 characters of tags in total (commas count).
+  const tags = [];
+  let used = 0;
+  for (const t of raw.tags || []) {
+    const tag = clip(String(t).replace(/[<>,]/g, ""), 60);
+    if (!tag || tags.includes(tag)) continue;
+    if (used + tag.length + (tags.length ? 1 : 0) > 500) break;
+    used += tag.length + (tags.length ? 1 : 0);
+    tags.push(tag);
+  }
+
+  let description = clip(raw.description, 4900).replace(/\r/g, "");
+  // Strip any URLs the model invented despite instructions.
+  description = description.replace(/https?:\/\/\S+/g, "").replace(/\n{3,}/g, "\n\n").trim();
+
+  return {
+    input,
+    titles,
+    description,
+    descriptionChars: [...description].length,
+    hookPreview: description.split("\n").filter(Boolean).slice(0, 2).join(" ").slice(0, 157),
+    hashtags,
+    tags,
+    tagsChars: used,
+    thumbnail: (raw.thumbnail_text || []).map((t) => clip(t, 40)).filter(Boolean).slice(0, 3),
+    pinnedComment: clip(raw.pinned_comment, 300),
+    shortsHooks: (raw.shorts_hooks || []).map((t) => clip(t, 200)).filter(Boolean).slice(0, 3),
+    model: MODEL,
+    createdAt: new Date().toISOString(),
+  };
+}
+
+// Gemini (if a GEMINI_API_KEY secret is set) with JSON output.
+async function gemini(env, messages, { maxTokens = 1800, temperature = 0.8, json = true } = {}) {
+  const model = env.GEMINI_MODEL || "gemini-2.5-flash";
+  const system = messages.find((m) => m.role === "system")?.content || "";
+  const user = messages.filter((m) => m.role !== "system").map((m) => m.content).join("\n\n");
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: system }] },
+      contents: [{ role: "user", parts: [{ text: user }] }],
+      generationConfig: {
+        temperature,
+        maxOutputTokens: maxTokens,
+        ...(json ? { responseMimeType: "application/json", responseJsonSchema: SCHEMA } : {}),
+      },
+    }),
+  });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(`Gemini ${res.status}: ${d.error?.message || "error"}`);
+  const text = d.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
+  if (!text) throw new Error("Gemini returned nothing");
+  return { text, model: `google/${model}` };
+}
+
+export async function generateKit(env, input) {
+  const messages = prompt(input);
+  if (env.GEMINI_API_KEY) {
+    try {
+      const g = await gemini(env, messages);
+      const kit = tidy(parseLoose(g.text), input);
+      if (kit.titles.length && kit.description) return { ...kit, model: g.model };
+    } catch (e) {
+      console.log("gemini failed, falling back to Workers AI:", e.message);
+    }
+  }
+  // Two attempts: a model occasionally returns broken JSON; retrying is cheap.
+  let last;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const w = await workersAI(env, messages);
+      const kit = tidy(parseLoose(w.text), input);
+      if (kit.titles.length >= 3 && kit.description) return { ...kit, model: w.model };
+      last = new Error("The model returned an incomplete kit");
+    } catch (e) {
+      last = e;
+    }
+  }
+  throw new Error(`${last?.message || "Generation failed"}. Try again.`);
+}
+
+// One-line caption for the release bot, written in the studio's voice.
+export async function botCaption(env, video) {
+  const messages = [
+    {
+      role: "system",
+      content:
+        "Write one short, warm announcement line (max 18 words) for a new YouTube upload, for the channel's community on Discord or Telegram. Base it on the actual title and description; be specific to this video, never generic. Do not call it AI-made unless the title or description says so. No hashtags, no links, no quotes, no emojis at the start. Reply with the line only.",
+    },
+    { role: "user", content: `Title: ${video.title}\nChannel: ${video.channel}\nDescription: ${video.description || ""}` },
+  ];
+  if (env.GEMINI_API_KEY) {
+    try {
+      const g = await gemini(env, messages, { maxTokens: 80, temperature: 0.7, json: false });
+      return clip(g.text.replace(/^["']|["']$/g, "").split("\n")[0], 160);
+    } catch {}
+  }
+  try {
+    const w = await workersAI(env, messages, { maxTokens: 80, temperature: 0.7 });
+    return clip(w.text.trim().split("\n")[0].replace(/^["']|["']$/g, ""), 160);
+  } catch {
+    return "";
+  }
+}

@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Liftoff · Release kit for AI studios</title>
+<meta name="description" content="Topic in, YouTube release kit out. Then a release page and a bot that announces every upload on Discord or Telegram.">
+<meta property="og:title" content="Liftoff · Release kit for AI studios">
+<meta property="og:description" content="Titles, description and hashtags from a topic. A release page in one click. A bot that posts every new upload.">
+<link rel="icon" href="/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+
+<header class="nav">
+  <a class="brand" href="#top"><span class="mark"></span>Liftoff</a>
+  <nav>
+    <a href="#ideas">Idea machine</a>
+    <a href="#page">Release page</a>
+    <a href="#bot">Release bot</a>
+  </nav>
+  <span class="model" id="model" title="Model in use">AI: …</span>
+</header>
+
+<section class="hero ink" id="top">
+  <p class="eyebrow">For The Moon Devs studio · built by Dhruv Paleja</p>
+  <h1>From a topic<br>to a release,<br>in one sitting.</h1>
+  <p class="lede">Describe the song or film. Get YouTube titles, a description and hashtags that already fit YouTube's limits. Turn them into a release page, and let a bot announce every new upload to your Discord or Telegram.</p>
+  <div class="steps">
+    <a class="step" href="#ideas"><span>01</span><b>Idea machine</b><em>Titles, description, hashtags, tags, thumbnail text, Shorts hooks.</em></a>
+    <a class="step" href="#page"><span>02</span><b>Release page</b><em>Cover, trailer, credits and links on one shareable page.</em></a>
+    <a class="step" href="#bot"><span>03</span><b>Release bot</b><em>New upload on YouTube, posted to Discord or Telegram.</em></a>
+  </div>
+</section>
+
+<!-- 01 IDEA MACHINE -->
+<section class="sec paper" id="ideas">
+  <div class="sec-head">
+    <p class="eyebrow">01 / Idea machine</p>
+    <h2>Packaging that gets the click.</h2>
+  </div>
+
+  <div class="grid">
+    <form id="kitForm" class="card form">
+      <label class="lab">What are you releasing?</label>
+      <div class="seg" id="kind">
+        <button type="button" data-v="song" class="on">Song</button>
+        <button type="button" data-v="music_video">Music video</button>
+        <button type="button" data-v="short_film">Short film</button>
+        <button type="button" data-v="trailer">Trailer</button>
+        <button type="button" data-v="lyric_video">Lyric video</button>
+      </div>
+
+      <label class="lab" for="topic">Topic or concept</label>
+      <textarea id="topic" rows="3" maxlength="600" placeholder="A lo-fi Hindi love song about two strangers who keep missing each other on the Mumbai local" required></textarea>
+      <div class="chips" id="examples">
+        <button type="button" data-ex="song|A lo-fi Hindi love song about two strangers who keep missing each other on the Mumbai local train|bittersweet, nostalgic|Hinglish">Mumbai local love song</button>
+        <button type="button" data-ex="short_film|An AI short film about the last bookstore on Mars, run by a robot who has never read a book|quiet, wonder|English">Last bookstore on Mars</button>
+        <button type="button" data-ex="trailer|Teaser for a monsoon horror film set in an abandoned Goa villa|tense, eerie|English">Monsoon horror teaser</button>
+      </div>
+
+      <div class="two">
+        <div><label class="lab" for="artist">Artist or studio</label><input id="artist" maxlength="80" placeholder="Moon Studio"></div>
+        <div><label class="lab" for="mood">Mood</label><input id="mood" maxlength="80" placeholder="bittersweet, nostalgic"></div>
+      </div>
+      <div class="two">
+        <div><label class="lab" for="language">Language</label>
+          <select id="language"><option>English</option><option>Hinglish</option><option>Hindi</option><option>Spanish</option><option>Portuguese</option><option>Japanese</option></select></div>
+        <div><label class="lab" for="audience">Audience <span>optional</span></label><input id="audience" maxlength="120" placeholder="late-night listeners, 18-30"></div>
+      </div>
+      <label class="lab" for="credits">Credits <span>one per line, used as written</span></label>
+      <textarea id="credits" rows="3" maxlength="600" placeholder="Music: Moon Studio&#10;Vocals: AI (Suno)&#10;Visuals: Kling"></textarea>
+      <label class="lab" for="keywords">Keywords to include <span>optional</span></label>
+      <input id="keywords" maxlength="200" placeholder="lofi, mumbai, rain">
+
+      <div class="actions">
+        <button class="pill" id="genBtn" type="submit">Generate release kit <i>&rarr;</i></button>
+        <span class="hint">Takes about 15 seconds.</span>
+      </div>
+    </form>
+
+    <div class="out" id="kitOut">
+      <div class="empty card">
+        <p class="eyebrow">Your kit appears here</p>
+        <p>Six titles from different angles, a description that respects the "...more" cut, hashtags, tags within YouTube's 500-character limit, thumbnail text, a pinned comment and three Shorts hooks.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 02 RELEASE PAGE -->
+<section class="sec ink" id="page">
+  <div class="sec-head">
+    <p class="eyebrow">02 / Release page</p>
+    <h2>One link for every release.</h2>
+    <p class="sub">Paste the YouTube link and the cover, title and player fill themselves. If you made a kit above, it's already filled in.</p>
+  </div>
+  <div class="grid">
+    <form id="pageForm" class="card form dark">
+      <label class="lab" for="pVideo">YouTube link <span>trailer, video or song</span></label>
+      <input id="pVideo" placeholder="https://www.youtube.com/watch?v=…">
+      <div class="two">
+        <div><label class="lab" for="pTitle">Title</label><input id="pTitle" maxlength="120" placeholder="Taken from YouTube if empty"></div>
+        <div><label class="lab" for="pArtist">Artist or studio</label><input id="pArtist" maxlength="80"></div>
+      </div>
+      <label class="lab" for="pTagline">Tagline</label>
+      <input id="pTagline" maxlength="160" placeholder="One line people read before they press play">
+      <label class="lab" for="pDesc">About</label>
+      <textarea id="pDesc" rows="4" maxlength="2500"></textarea>
+      <label class="lab" for="pCredits">Credits <span>Role: Name, one per line</span></label>
+      <textarea id="pCredits" rows="3"></textarea>
+      <label class="lab" for="pLinks">Listen / watch links <span>one per line, https only</span></label>
+      <textarea id="pLinks" rows="3" placeholder="https://open.spotify.com/…&#10;https://music.apple.com/…"></textarea>
+      <div class="two">
+        <div><label class="lab" for="pKind">Type</label>
+          <select id="pKind"><option value="song">Song</option><option value="music_video">Music video</option><option value="short_film">Short film</option><option value="trailer">Trailer</option><option value="lyric_video">Lyric video</option></select></div>
+        <div><label class="lab" for="pDate">Release date <span>future = countdown</span></label><input id="pDate" type="datetime-local"></div>
+      </div>
+      <label class="lab" for="pCover">Cover image URL <span>optional, uses the YouTube thumbnail</span></label>
+      <input id="pCover" placeholder="https://…">
+      <div class="actions">
+        <button class="pill light" type="submit" id="pageBtn">Publish page <i>&rarr;</i></button>
+      </div>
+    </form>
+    <div class="out" id="pageOut">
+      <div class="empty card dark">
+        <p class="eyebrow">Published pages</p>
+        <p>Each page gets its own link with a cover, the embedded player, credits and links. Link previews on WhatsApp, X and Discord show the cover and title.</p>
+        <div id="pageList"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 03 RELEASE BOT -->
+<section class="sec paper" id="bot">
+  <div class="sec-head">
+    <p class="eyebrow">03 / Release bot</p>
+    <h2>Upload once. Your community hears first.</h2>
+    <p class="sub">Checks the channel every 10 minutes and posts each new upload with a short AI-written line. It never reposts your backlog.</p>
+  </div>
+  <div class="grid">
+    <form id="botForm" class="card form">
+      <label class="lab" for="bChannel">YouTube channel</label>
+      <div class="row">
+        <input id="bChannel" placeholder="@handle, channel link or UC… id">
+        <button type="button" class="pill ghost small" id="lookBtn">Look up</button>
+      </div>
+      <div class="chips"><button type="button" data-ch="@LofiGirl">@LofiGirl</button><button type="button" data-ch="@NASA">@NASA</button><button type="button" data-ch="@kurzgesagt">@kurzgesagt</button></div>
+      <div id="chPreview"></div>
+
+      <label class="lab">Post to</label>
+      <div class="seg" id="target">
+        <button type="button" data-v="demo" class="on">Demo inbox</button>
+        <button type="button" data-v="discord">Discord</button>
+        <button type="button" data-v="telegram">Telegram</button>
+      </div>
+      <div class="tgt" data-t="demo"><p class="note">No account needed. Messages land in a live Discord-style inbox on this page, in the exact format Discord receives.</p></div>
+      <div class="tgt" data-t="discord" hidden>
+        <label class="lab" for="bHook">Webhook URL <span>Server Settings → Integrations → Webhooks</span></label>
+        <input id="bHook" placeholder="https://discord.com/api/webhooks/…">
+      </div>
+      <div class="tgt" data-t="telegram" hidden>
+        <div class="two">
+          <div><label class="lab" for="bTok">Bot token <span>from @BotFather</span></label><input id="bTok" placeholder="123456:ABC…" autocomplete="off"></div>
+          <div><label class="lab" for="bChat">Chat ID</label><input id="bChat" placeholder="-1001234567890 or @channel"></div>
+        </div>
+        <p class="note">Add the bot to your channel or group as an admin first.</p>
+      </div>
+
+      <label class="lab" for="bTpl">Message <span>{caption} {title} {url} {channel}</span></label>
+      <textarea id="bTpl" rows="2">{caption}
+**{title}** is out now: {url}</textarea>
+      <div class="toggles">
+        <label><input type="checkbox" id="bAi" checked> AI-written caption</label>
+        <label><input type="checkbox" id="bShorts"> Include Shorts</label>
+      </div>
+      <div class="actions">
+        <button class="pill" type="submit" id="botBtn">Start the bot <i>&rarr;</i></button>
+      </div>
+    </form>
+    <div class="out" id="botOut">
+      <div class="empty card"><p class="eyebrow">Your bots</p><p>Start one to see its live log here: every check, every post, every error. Bots keep running after you close this tab.</p></div>
+    </div>
+  </div>
+</section>
+
+<footer class="foot ink">
+  <span>Liftoff · Cloudflare Workers, Workers AI and KV · <a href="https://github.com/dhruvpaleja/liftoff-studio" target="_blank" rel="noopener">GitHub</a></span>
+  <span>Built by <a href="https://dhruvpaleja.vercel.app" target="_blank" rel="noopener">Dhruv Paleja</a> for The Moon Devs</span>
+</footer>
+
+<div class="toast" id="toast"></div>
+<script src="/app.js" type="module"></script>
+</body>
+</html>
