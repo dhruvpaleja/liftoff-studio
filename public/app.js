@@ -381,6 +381,15 @@ renderBots();
 setInterval(() => { if (document.visibilityState === "visible" && $$(".bot").length) renderBots(); }, 30000);
 setInterval(() => { if (document.visibilityState === "visible") refreshInboxes(); }, 8000);
 
+// Mobile tab bar: highlight the section in view.
+const tabs = $$(".tabbar a");
+if (tabs.length && "IntersectionObserver" in window) {
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) if (e.isIntersecting) tabs.forEach((t) => t.classList.toggle("on", t.dataset.tab === e.target.id));
+  }, { rootMargin: "-45% 0px -50% 0px" });
+  ["ideas", "page", "bot"].forEach((id) => { const el = document.getElementById(id); if (el) io.observe(el); });
+}
+
 // restore the last kit so a refresh doesn't lose work
 const last = store.get("liftoff:lastKit", null);
 if (last?.titles?.length) {

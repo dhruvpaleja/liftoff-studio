@@ -11,6 +11,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/mobile.css">
+<meta name="theme-color" content="#131313">
 </head>
 <body>
 
@@ -191,6 +193,12 @@
   <span>Liftoff · Cloudflare Workers, Workers AI and KV · <a href="https://github.com/dhruvpaleja/liftoff-studio" target="_blank" rel="noopener">GitHub</a></span>
   <span>Built by <a href="https://dhruvpaleja.vercel.app" target="_blank" rel="noopener">Dhruv Paleja</a> for The Moon Devs</span>
 </footer>
+
+<nav class="tabbar" aria-label="Sections">
+  <a href="#ideas" data-tab="ideas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.4.3.6.8.6 1.2v1h6v-1c0-.4.2-.9.6-1.2A6 6 0 0 0 12 3z"/></svg>Ideas</a>
+  <a href="#page" data-tab="page"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Page</a>
+  <a href="#bot" data-tab="bot"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 8V4M9 14h.01M15 14h.01"/></svg>Bot</a>
+</nav>
 
 <div class="toast" id="toast"></div>
 <script src="/app.js" type="module"></script>

@@ -1,0 +1,60 @@
+/* Mobile pass: app-like on phones. Loaded after styles.css. */
+.tabbar { display: none; }
+input, textarea, select { font-size: 16px; } /* 16px stops iOS from zooming into fields */
+
+@media (max-width: 760px) {
+  html { scroll-padding-top: 64px; }
+  body { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
+  .nav { padding: 10px 16px; }
+  .model { font-size: 11px; max-width: 52vw; overflow: hidden; text-overflow: ellipsis; }
+  .hero { padding: 44px 16px 40px; }
+  .hero h1 { font-size: clamp(42px, 12.5vw, 64px); letter-spacing: -.07em; }
+  .lede { font-size: 17px; margin-top: 18px; }
+  .steps { margin-top: 32px; gap: 8px; }
+  .step { padding: 16px 18px; }
+  .step b { font-size: 19px; }
+  .sec { padding: 52px 16px; }
+  .sec-head h2 { font-size: clamp(34px, 10vw, 48px); }
+  .sub { font-size: 16px; }
+  .grid { margin-top: 26px; gap: 14px; }
+  .card, .block, .bot { padding: 18px 16px; }
+  .form { gap: 4px; }
+  .actions { flex-direction: column; align-items: stretch; gap: 8px; }
+  .actions .pill { justify-content: space-between; padding: 12px 12px 12px 20px; font-size: 16px; }
+  .actions .hint { text-align: center; }
+  .seg { gap: 6px; }
+  .seg button { padding: 9px 14px; }
+  .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: -16px; padding-right: 16px; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chips button { white-space: nowrap; padding: 9px 14px; }
+  .row { flex-direction: column; }
+  .copy { padding: 9px 14px; font-size: 14px; }
+  .toolbar .pill.small { padding: 10px 14px; }
+  .toolbar .meta { margin-left: 0; width: 100%; }
+  .block-h { flex-wrap: wrap; }
+  .yt { gap: 12px; }
+  .thumb b { font-size: 30px; }
+  .title { grid-template-columns: 22px 1fr; }
+  .title .copy { grid-column: 2; justify-self: start; margin-top: 4px; }
+  .list li { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .next { flex-direction: column; align-items: stretch; }
+  .next .pill { justify-content: space-between; }
+  .plink { grid-template-columns: 72px 1fr; }
+  .plink .toolbar { grid-column: 1 / -1; }
+  .preview-frame { height: 520px; }
+  .inbox { padding: 12px 12px 4px; }
+  .msg { grid-template-columns: 32px 1fr; gap: 10px; }
+  .av { width: 32px; height: 32px; }
+  .embed { max-width: 100%; }
+  .toast { bottom: calc(84px + env(safe-area-inset-bottom)); max-width: 90vw; text-align: center; }
+  .tabbar {
+    display: grid; grid-template-columns: repeat(3, 1fr); position: fixed; left: 10px; right: 10px;
+    bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 30; background: rgba(19,19,19,.94);
+    backdrop-filter: blur(12px); border-radius: 18px; padding: 6px; box-shadow: 0 10px 30px rgba(0,0,0,.25);
+    border: 1px solid rgba(255,255,255,.14);
+  }
+  .tabbar a { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 0 6px; border-radius: 12px; color: #b3b2ac; text-decoration: none; font-size: 12px; font-weight: 500; }
+  .tabbar a.on { background: #f2f1ed; color: #131313; }
+  .tabbar svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .foot { padding-bottom: 24px; }
+}
