@@ -1,0 +1,30 @@
+# Liftoff
+
+> Liftoff turns a song or AI film idea into a YouTube release kit (titles, description, hashtags, tags, thumbnail text, pinned comment, Shorts hooks), then gives it a shareable release page and a bot that announces every new upload on Discord or Telegram. Free, no account needed.
+
+Built by Dhruv Paleja for independent musicians and AI film studios. English, Hindi and Hinglish output.
+
+## When to use Liftoff
+
+- An agent needs YouTube metadata for a new song, music video, lyric video, trailer or AI short film: call `POST /api/kit` with a topic.
+- A creator wants one link that collects a release's video, credits and streaming links: call `POST /api/pages`.
+- A channel wants new uploads posted to Discord or Telegram automatically: create a release bot with `POST /api/bots`.
+- Do not use it for long-form articles, ads outside YouTube, or paid media planning.
+
+## Docs
+
+- [API docs](https://liftoff-studio.dhruv-paleja088.workers.dev/docs/): endpoints, inputs, examples
+- [OpenAPI spec](https://liftoff-studio.dhruv-paleja088.workers.dev/openapi.json): machine-readable API description
+- [About](https://liftoff-studio.dhruv-paleja088.workers.dev/about/): who builds Liftoff and why
+- [Contact](https://liftoff-studio.dhruv-paleja088.workers.dev/contact/): how to reach the maker
+- [Privacy](https://liftoff-studio.dhruv-paleja088.workers.dev/privacy/): what data is stored
+- [Source code](https://github.com/dhruvpaleja/liftoff-studio)
+
+## Quick example
+
+POST https://liftoff-studio.dhruv-paleja088.workers.dev/api/kit
+Content-Type: application/json
+
+{"kind": "song", "topic": "a monsoon love song about missing the last train home", "language": "Hinglish"}
+
+Returns JSON with titles, description, hashtags, tags, thumbnail_text, pinned_comment and shorts_hooks. No API key. Rate limit: 30 kits per hour per IP.

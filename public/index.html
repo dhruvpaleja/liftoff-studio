@@ -13,6 +13,62 @@
 <link rel="stylesheet" href="/styles.css">
 <link rel="stylesheet" href="/mobile.css">
 <meta name="theme-color" content="#131313">
+<meta name="keywords" content="YouTube release kit, YouTube title generator, music release tool, AI film release, Hinglish YouTube description">
+<link rel="canonical" href="https://liftoff-studio.dhruv-paleja088.workers.dev/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://liftoff-studio.dhruv-paleja088.workers.dev/">
+<meta property="og:image" content="https://liftoff-studio.dhruv-paleja088.workers.dev/favicon.svg">
+<link rel="ard" href="/.well-known/ard.json">
+<link rel="alternate" type="text/markdown" title="llms.txt" href="/llms.txt">
+<link rel="service-desc" type="application/vnd.oai.openapi+json" href="/openapi.json">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Liftoff",
+  "url": "https://liftoff-studio.dhruv-paleja088.workers.dev/",
+  "description": "Turns a song or AI film idea into a YouTube release kit (titles, description, hashtags, tags, thumbnail text, pinned comment, Shorts hooks), plus a shareable release page and a bot that announces new uploads on Discord or Telegram.",
+  "applicationCategory": "MultimediaApplication",
+  "operatingSystem": "Web",
+  "inLanguage": ["en", "hi"],
+  "keywords": "YouTube release kit, YouTube title generator, music release tool, AI film release",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD", "description": "Free, no account needed" },
+  "author": { "@type": "Person", "name": "Dhruv Paleja", "url": "https://dhruvpaleja.vercel.app", "sameAs": ["https://github.com/dhruvpaleja", "https://www.linkedin.com/in/dhruvpaleja", "https://x.com/dhruvpaleja_19"] },
+  "sameAs": ["https://github.com/dhruvpaleja/liftoff-studio"],
+  "documentation": "https://liftoff-studio.dhruv-paleja088.workers.dev/docs/"
+}
+</script>
+<script>
+// WebMCP: let in-browser agents call Liftoff as a tool instead of clicking through the form.
+(function () {
+  var mc = (typeof document !== "undefined" && document.modelContext) || (typeof navigator !== "undefined" && navigator.modelContext);
+  if (!mc) return;
+  var tool = {
+    name: "generate_release_kit",
+    description: "Generate a YouTube release kit (titles, description, hashtags, tags, thumbnail text, pinned comment, Shorts hooks) for a song, music video, lyric video, trailer or AI short film.",
+    inputSchema: {
+      type: "object",
+      required: ["topic"],
+      properties: {
+        topic: { type: "string", description: "What the release is about" },
+        kind: { type: "string", enum: ["song", "music_video", "short_film", "trailer", "lyric_video"] },
+        language: { type: "string", description: "English, Hindi or Hinglish" },
+        artist: { type: "string" },
+        mood: { type: "string" }
+      }
+    },
+    execute: async function (args) {
+      var r = await fetch("/api/kit", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(args || {}) });
+      var data = await r.json();
+      return { content: [{ type: "text", text: JSON.stringify(data) }] };
+    }
+  };
+  try {
+    if (typeof mc.registerTool === "function") mc.registerTool(tool);
+    else if (typeof mc.provideContext === "function") mc.provideContext({ tools: [tool] });
+  } catch (e) {}
+})();
+</script>
 </head>
 <body>
 

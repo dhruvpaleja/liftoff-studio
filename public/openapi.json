@@ -1,0 +1,318 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Liftoff API",
+    "version": "1.0.0",
+    "description": "Generate YouTube release kits, publish release pages, and run release bots. No API key; per-IP rate limits apply.",
+    "contact": {
+      "name": "Dhruv Paleja",
+      "url": "https://liftoff-studio.dhruv-paleja088.workers.dev/contact/"
+    }
+  },
+  "servers": [
+    {
+      "url": "https://liftoff-studio.dhruv-paleja088.workers.dev"
+    }
+  ],
+  "paths": {
+    "/api/health": {
+      "get": {
+        "operationId": "getHealth",
+        "summary": "Service status and active AI model",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "ai": {
+                      "type": "string"
+                    },
+                    "chain": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/kit": {
+      "post": {
+        "operationId": "generateKit",
+        "summary": "Generate a YouTube release kit from a topic",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "topic"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "song",
+                      "music_video",
+                      "short_film",
+                      "trailer",
+                      "lyric_video"
+                    ],
+                    "default": "song"
+                  },
+                  "topic": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 600,
+                    "description": "What the release is about"
+                  },
+                  "artist": {
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  "mood": {
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  "audience": {
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "language": {
+                    "type": "string",
+                    "default": "English",
+                    "description": "English, Hindi or Hinglish"
+                  },
+                  "credits": {
+                    "type": "string",
+                    "maxLength": 600
+                  },
+                  "keywords": {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                }
+              },
+              "example": {
+                "kind": "song",
+                "topic": "a monsoon love song about missing the last train home",
+                "language": "Hinglish"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Release kit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "titles": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "title": {
+                            "type": "string"
+                          },
+                          "angle": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "hashtags": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "tags": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "thumbnail_text": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "pinned_comment": {
+                      "type": "string"
+                    },
+                    "shorts_hooks": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pages": {
+      "post": {
+        "operationId": "createReleasePage",
+        "summary": "Create a shareable release page",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "video": {
+                    "type": "string",
+                    "description": "YouTube URL"
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "credits": {
+                    "type": "string",
+                    "description": "One 'Role: Name' per line"
+                  },
+                  "links": {
+                    "type": "string",
+                    "description": "Space-separated https links"
+                  },
+                  "cover": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created; returns id, url and an edit secret"
+          },
+          "400": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pages/{id}": {
+      "get": {
+        "operationId": "getReleasePage",
+        "summary": "Read a release page",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9]{7}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Page JSON"
+          },
+          "404": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

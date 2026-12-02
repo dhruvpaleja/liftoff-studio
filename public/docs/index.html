@@ -1,0 +1,17 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Liftoff API docs</title><meta name="description" content="How to call the Liftoff API: release kits, release pages and release bots."><link rel="canonical" href="https://liftoff-studio.dhruv-paleja088.workers.dev/docs/">
+<meta property="og:type" content="website"><meta property="og:title" content="Liftoff API docs"><meta property="og:image" content="https://liftoff-studio.dhruv-paleja088.workers.dev/favicon.svg">
+<link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/styles.css">
+<style>main{max-width:760px;margin:0 auto;padding:56px 24px;line-height:1.65} pre{white-space:pre-wrap;background:#1d1d1d;padding:14px;border-radius:10px;overflow:auto} h1{margin-bottom:12px} a{color:inherit}</style>
+</head><body><main><p><a href="/">&larr; Liftoff</a></p>
+<h1>Liftoff API</h1>
+<p>Liftoff has a small JSON API. There is no API key and no account. Each endpoint has a per-IP hourly limit, so agents should cache results and avoid retrying in a loop. The full machine-readable description is the <a href="/openapi.json">OpenAPI spec</a>, and the agent guide is <a href="/llms.txt">llms.txt</a>.</p>
+<h2>Generate a release kit</h2>
+<p><code>POST /api/kit</code> takes a topic and returns titles with the angle behind each one, a full YouTube description, hashtags, tags, thumbnail text, a pinned comment and Shorts hooks. <code>kind</code> is one of song, music_video, short_film, trailer or lyric_video. <code>language</code> can be English, Hindi or Hinglish. Limit: 30 kits per hour.</p>
+<pre>curl -X POST https://liftoff-studio.dhruv-paleja088.workers.dev/api/kit -H "content-type: application/json" -d '{"kind":"song","topic":"a monsoon love song about missing the last train home","language":"Hinglish"}'</pre>
+<h2>Create a release page</h2>
+<p><code>POST /api/pages</code> takes a title or a YouTube link, optional credits (one "Role: Name" per line) and streaming links. It returns the page id, its public URL under <code>/r/</code>, and an edit secret. Read a page back with <code>GET /api/pages/&lt;id&gt;</code>. Limit: 40 pages per hour.</p>
+<h2>Check status</h2>
+<p><code>GET /api/health</code> reports which AI model is currently serving requests. Liftoff runs Claude first and falls back to Workers AI, Groq and Gemini, so a kit is still returned if one provider is down.</p>
+<h2>Errors</h2>
+<p>Errors return JSON with an <code>error</code> message: 400 for bad input (for example a topic shorter than three characters), 404 for a missing page, and 429 when the hourly limit is reached.</p></main></body></html>

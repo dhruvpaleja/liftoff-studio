@@ -1,0 +1,24 @@
+{
+  "specVersion": "1.0",
+  "version": "0.91",
+  "publisher": {
+    "name": "Liftoff",
+    "url": "https://liftoff-studio.dhruv-paleja088.workers.dev"
+  },
+  "resources": [
+    {
+      "id": "urn:air:liftoff-studio.dhruv-paleja088.workers.dev:api",
+      "displayName": "Liftoff API",
+      "description": "Generate YouTube release kits and release pages over HTTP.",
+      "mediaType": "application/vnd.oai.openapi+json",
+      "url": "https://liftoff-studio.dhruv-paleja088.workers.dev/openapi.json"
+    },
+    {
+      "id": "urn:air:liftoff-studio.dhruv-paleja088.workers.dev:llms",
+      "displayName": "Liftoff llms.txt",
+      "description": "Agent guide: when to use Liftoff and how to call it.",
+      "mediaType": "text/markdown",
+      "url": "https://liftoff-studio.dhruv-paleja088.workers.dev/llms.txt"
+    }
+  ]
+}

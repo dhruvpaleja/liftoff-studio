@@ -1,0 +1,24 @@
+User-agent: *
+Allow: /
+Disallow: /api/bots/
+Disallow: /api/inbox/
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: Claude-SearchBot
+Allow: /
+
+User-agent: Claude-User
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Perplexity-User
+Allow: /
+
+Sitemap: https://liftoff-studio.dhruv-paleja088.workers.dev/sitemap.xml
